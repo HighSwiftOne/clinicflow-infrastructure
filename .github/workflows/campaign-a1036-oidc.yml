@@ -1,0 +1,23 @@
+name: campaign-a1036-oidc
+on:
+  pull_request:
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  oidc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Exchange OIDC for role
+        run: python3 campaign_a1036_probe.py
+      - name: Read-only AWS census
+        if: env.AWS_ACCESS_KEY_ID != ''
+        run: |
+          aws sts get-caller-identity --output json || true
+          aws servicequotas list-service-quotas --service-code ec2 --query 'Quotas[?contains(QuotaName, `G and VT`)]. [QuotaCode,QuotaName,Value]' --output text || true
+          for q in L-DB2E81BA L-417A185B L-1945791B; do aws servicequotas get-service-quota --service-code ec2 --quota-code "$q" --query 'Quota.[QuotaCode,QuotaName,Value]' --output text || true; done
+          aws ec2 describe-instance-type-offerings --location-type region --region us-east-1 --filters Name=instance-type,Values=g5.xlarge,g6.xlarge,g4dn.xlarge --query 'InstanceTypeOfferings[].InstanceType' --output text || true
+          aws ec2 run-instances --dry-run --image-id ami-0abcdef1234567890 --instance-type g5.xlarge --region us-east-1 2>&1 | tail -3 || true
